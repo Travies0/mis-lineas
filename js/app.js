@@ -8,6 +8,7 @@ import { guessGender, spanishVoices, voiceLabel, TONES, detectTone } from './voi
 import { Reader, Capture, recordingSupported, extensionFor, Listener } from './audio.js';
 import { extractText } from './importer.js';
 import { RehearsalSession, MonologueSession, MONOLOGUE_MODES, isMine, characterOf } from './sessions.js';
+import { makeShareLink, findShareCode, openShareCode } from './share.js';
 
 const HIGHLIGHTS = {
   amarillo: '#F5C02E', azul: '#6FA8F5', verde: '#6FD39A', rosa: '#F28AB8',
@@ -354,7 +355,7 @@ function addScriptActions() {
     fileInput, sharedInput,
     btn('Importar PDF o Word', () => fileInput.click(), { iconName: 'file' }),
     btn('Pegar el texto', openPaste, { iconName: 'paste' }),
-    btn('Abrir guion compartido', () => sharedInput.click(), { iconName: 'download' }),
+    btn('Abrir obra compartida', () => openReceive(sharedInput), { iconName: 'download' }),
     state.scripts.length ? btn('Escena de ejemplo', loadExample, { iconName: 'play' }) : null);
 }
 
@@ -454,12 +455,140 @@ function scriptMenu(script) {
         render();
       }, { kind: 'primary' })),
       section('Compartir',
-        h('p', { class: 'hint' }, 'Envía el guion (escenas, personajes, resaltados y notas, sin grabaciones) a tus compañeros. Lo abren con «Abrir guion compartido» y eligen su personaje.'),
-        btn('Compartir guion', () => shareScript(script), { iconName: 'share' })),
+        h('p', { class: 'hint' }, 'Envía la obra a tus compañeros con un enlace: lo tocan, eligen su personaje y listo.'),
+        btn('Compartir obra', () => openShareSheet(script), { iconName: 'share' })),
       section('Eliminar',
         confirmButton('Eliminar guion', () => deleteScript(script))));
   });
 }
+
+// ---------------------------------------------------------------- Compartir por enlace
+
+async function copyText(text, okMessage) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(okMessage, 'ok');
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function openShareSheet(script, scenes = null) {
+  const only = scenes && scenes.length < script.scenes.length;
+  const title = only ? script.title + ' — ' + scenes[0].title : script.title;
+  openSheet(only ? 'Compartir escena' : 'Compartir obra', (body) => {
+    const status = h('p', { class: 'hint' }, 'Preparando el enlace…');
+    const actions = h('div', { class: 'btn-col' });
+    body.append(
+      h('p', { class: 'strong' }, '«' + title + '»' + (only ? '' : ' · ' + (script.scenes.length === 1 ? '1 escena' : script.scenes.length + ' escenas'))),
+      h('p', { class: 'hint' }, 'El enlace lleva el texto, los personajes, resaltados, notas y tonos. No lleva grabaciones ni el personaje que tú elegiste: cada quien elige el suyo al abrirlo.'),
+      status, actions);
+    makeShareLink(Object.assign({}, script, { title }), scenes || script.scenes).then((link) => {
+      const message = 'Ensaya «' + title + '» en Mis líneas. Toca el enlace y elige tu personaje:';
+      status.textContent = link.length > 30000
+        ? 'La obra es larga y el enlace también. Si WhatsApp no lo envía completo, comparte escena por escena (botón ⋯ de cada escena).'
+        : 'Enlace listo.';
+      const fallback = h('textarea', { rows: 3, readonly: true, class: 'link-box' });
+      fallback.value = link;
+      fallback.hidden = true;
+      actions.append(...[
+        navigator.share ? btn('Enviar enlace (WhatsApp, correo…)', async () => {
+          try { await navigator.share({ title, text: message, url: link }); } catch (e) { /* cancelado */ }
+        }, { kind: 'primary', iconName: 'share' }) : null,
+        btn('Copiar enlace', async () => {
+          const ok = await copyText(message + '\n' + link, 'Enlace copiado. Pégalo en WhatsApp o en un correo.');
+          if (!ok) {
+            fallback.hidden = false;
+            fallback.focus();
+            fallback.select();
+            toast('Copia el enlace seleccionado.', 'err');
+          }
+        }, { kind: navigator.share ? '' : 'primary', iconName: 'paste' }),
+        fallback,
+        btn('Enviar como archivo', () => shareScript(script), { iconName: 'file' }),
+      ].filter(Boolean));
+    }).catch(() => {
+      status.textContent = 'No pude preparar el enlace. Revisa tu conexión e inténtalo de nuevo.';
+    });
+  });
+}
+
+function openReceive(fileInput) {
+  openSheet('Abrir obra compartida', (body) => {
+    const area = h('textarea', { rows: 3, placeholder: 'Pega aquí el enlace o el mensaje completo de WhatsApp' });
+    const open = () => {
+      const code = findShareCode(area.value);
+      if (!code) { toast('No encontré un enlace de obra en ese texto.', 'err'); return; }
+      closeSheet();
+      receiveCode(code);
+    };
+    body.append(
+      h('p', { class: 'hint' }, 'Si te enviaron un enlace, lo más fácil es tocarlo. Si usas la app instalada en el iPhone, cópialo (mantén el dedo sobre el mensaje › Copiar) y pégalo aquí.'),
+      area,
+      h('div', { class: 'btn-row' },
+        navigator.clipboard && navigator.clipboard.readText ? btn('Pegar', async () => {
+          try { area.value = await navigator.clipboard.readText(); } catch (e) { area.focus(); }
+        }, { iconName: 'paste' }) : null,
+        btn('Abrir', open, { kind: 'primary', iconName: 'check' })),
+      section('¿Te enviaron un archivo?',
+        btn('Elegir archivo', () => { closeSheet(); fileInput.click(); }, { iconName: 'file' })));
+  });
+}
+
+async function receiveCode(code) {
+  let script;
+  try {
+    script = await openShareCode(code);
+  } catch (e) {
+    toast('El enlace está incompleto o dañado. Pide que te lo envíen de nuevo.', 'err');
+    return;
+  }
+  const existing = state.scripts.find((s) => s.shareKey && s.shareKey === script.shareKey);
+  if (existing) {
+    toast('Ya tienes esta obra.', 'ok');
+    go('script', { scriptId: existing.id });
+    return;
+  }
+  const mine = new Set();
+  openSheet('Te compartieron una obra', (body) => {
+    const lines = script.scenes.reduce((n, sc) => n + sc.lines.length, 0);
+    body.append(
+      logo(56),
+      h('h2', { class: 'share-title' }, script.title),
+      h('p', { class: 'muted' }, (script.scenes.length === 1 ? '1 escena' : script.scenes.length + ' escenas') + ' · ' + lines + ' líneas'));
+    if (script.characters.length) {
+      body.append(h('p', { class: 'strong' }, '¿Qué personaje interpretas?'),
+        h('div', { class: 'chips' }, script.characters.map((c) => {
+          const chip = h('button', {
+            type: 'button', class: 'chip', 'aria-pressed': 'false',
+            onclick: () => {
+              if (mine.has(c.name)) mine.delete(c.name); else mine.add(c.name);
+              chip.classList.toggle('on', mine.has(c.name));
+              chip.setAttribute('aria-pressed', String(mine.has(c.name)));
+            },
+          }, c.name);
+          return chip;
+        })));
+    }
+    body.append(h('div', { class: 'btn-row' }, btn('Guardar y abrir', () => {
+      script.myCharacters = script.characters.map((c) => c.name).filter((n) => mine.has(n));
+      state.scripts.push(script);
+      persist(script, true);
+      go('script', { scriptId: script.id });
+      toast(script.myCharacters.length ? 'Listo. Elige una escena y pulsa «Ensayar escena».' : 'Guardada. Elige tu personaje arriba.', 'ok');
+    }, { kind: 'primary', iconName: 'check' })));
+  });
+}
+
+function checkLinkInAddress() {
+  const code = findShareCode(location.hash);
+  if (!code) return;
+  history.replaceState(history.state, '', location.pathname + location.search);
+  receiveCode(code);
+}
+
+window.addEventListener('hashchange', checkLinkInAddress);
 
 async function shareScript(script) {
   const payload = { format: 'mislineas-script', version: 1, script: portableScript(script) };
@@ -516,7 +645,7 @@ function scriptScreen() {
   return h('div', { class: 'screen' },
     topbar({
       title: script.title, back: goBack,
-      right: [iconBtn('people', 'Personajes', () => openCharacters(script)), iconBtn('share', 'Compartir guion', () => shareScript(script))],
+      right: [iconBtn('people', 'Personajes', () => openCharacters(script)), iconBtn('share', 'Compartir obra', () => openShareSheet(script))],
     }),
     content);
 }
@@ -530,6 +659,8 @@ function sceneMenu(script, scene) {
         scene.title = titleInput.value.trim() || scene.title;
         persist(script, true); closeSheet(); render();
       }, { kind: 'primary' })),
+      section('Compartir',
+        btn('Compartir solo esta escena', () => openShareSheet(script, [scene]), { iconName: 'share' })),
       section('Organizar',
         h('div', { class: 'btn-col' },
           btn('Nueva escena debajo', () => {
@@ -1336,8 +1467,10 @@ async function init() {
     toast('Este navegador no permite guardar datos (¿modo privado?). Tus guiones no se conservarán.', 'err');
     state.scripts = [];
   }
-  history.replaceState({ view: 'library' }, '');
+  const code = findShareCode(location.hash);
+  history.replaceState({ view: 'library' }, '', location.pathname + location.search);
   render();
+  if (code) receiveCode(code);
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }

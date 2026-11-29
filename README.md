@@ -12,7 +12,7 @@ App web para ensayar y memorizar líneas de teatro. Funciona en el teléfono (An
 - **Monólogo**: ir sumando, por fragmentos o de corrido.
 - **Trabajo de guion**: resaltado por colores, marcas de beat, anotaciones y comentarios en texto, nota de voz o video. Puedes grabar tu propia lectura de una línea.
 - **Tomas**: graba ensayos completos de la escena.
-- **Compartir**: exporta un guion como archivo para que tus compañeros lo abran y elijan su personaje.
+- **Compartir con un enlace**: la obra (o una sola escena) viaja comprimida dentro del enlace, después del `#`, así que no pasa por ningún servidor. Quien lo toca elige su personaje y empieza a ensayar. También se puede pegar el enlace dentro de la app o enviar la obra como archivo.
 
 ## Privacidad
 

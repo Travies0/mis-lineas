@@ -289,3 +289,8 @@ input[type="range"] { width: 100%; accent-color: var(--comedy); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.err { border-color: var(--miss); }
 .toast.ok { border-color: var(--ok); }
+
+.share-title { margin: 0; font-family: var(--serif); font-size: 26px; text-align: center; }
+.sheet-body > .logo { align-self: center; }
+.sheet-body > .share-title + .muted { text-align: center; }
+.link-box { font-size: 13px; color: var(--muted); }
