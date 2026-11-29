@@ -13,6 +13,7 @@ export class Reader {
     this.loopingId = null;
     this.audio = null;
     this.keep = [];
+    this.cancelledAt = 0;
   }
 
   get available() {
@@ -91,7 +92,10 @@ export class Reader {
       this.keep.push(u);
       speechSynthesis.speak(u);
     };
-    next();
+    // Si se acaba de cortar otra voz, se espera un instante: algunos navegadores descartan
+    // lo que se pide justo después de cortar.
+    const wait = Date.now() - this.cancelledAt < 150 ? 150 : 0;
+    setTimeout(next, wait);
   }
 
   loop(text, opts, settingsFn) {
@@ -118,8 +122,9 @@ export class Reader {
   halt() {
     this.gen += 1;
     this.speakingId = null;
-    if (this.available) {
+    if (this.available && (speechSynthesis.speaking || speechSynthesis.pending)) {
       try { speechSynthesis.cancel(); } catch (e) { /* nada que cancelar */ }
+      this.cancelledAt = Date.now();
     }
     if (this.audio) {
       try { this.audio.pause(); } catch (e) { /* ya detenido */ }
