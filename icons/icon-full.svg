@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="22%" r="85%">
+      <stop offset="0" stop-color="#2B3470"/>
+      <stop offset="0.55" stop-color="#171C3D"/>
+      <stop offset="1" stop-color="#0C0F22"/>
+    </radialGradient>
+    <radialGradient id="spot" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#FFF6D8" stop-opacity="0.20"/>
+      <stop offset="1" stop-color="#FFF6D8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="yellow" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#FFE47A"/>
+      <stop offset="0.5" stop-color="#F7C531"/>
+      <stop offset="1" stop-color="#E09A12"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#8CC0FF"/>
+      <stop offset="0.5" stop-color="#4C8DF0"/>
+      <stop offset="1" stop-color="#2A55B8"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#000" flood-opacity="0.45"/>
+    </filter>
+
+    <!-- Tragedy: sad eyes slanting down at the outer corners, frown -->
+    <mask id="tragedyHoles" maskUnits="userSpaceOnUse" x="-300" y="-350" width="600" height="700">
+      <rect x="-300" y="-350" width="600" height="700" fill="#fff"/>
+      <g fill="#000">
+        <path d="M -128,-92 Q -82,-150 -30,-122 Q -64,-80 -128,-92 Z"/>
+        <path d="M 128,-92 Q 82,-150 30,-122 Q 64,-80 128,-92 Z"/>
+        <path d="M -92,112 Q 0,10 92,112 Q 0,62 -92,112 Z"/>
+      </g>
+    </mask>
+    <!-- Comedy: smiling crescent eyes, big grin -->
+    <mask id="comedyHoles" maskUnits="userSpaceOnUse" x="-300" y="-350" width="600" height="700">
+      <rect x="-300" y="-350" width="600" height="700" fill="#fff"/>
+      <g fill="#000">
+        <path d="M -130,-92 Q -78,-160 -26,-92 Q -78,-118 -130,-92 Z"/>
+        <path d="M 130,-92 Q 78,-160 26,-92 Q 78,-118 130,-92 Z"/>
+        <path d="M -108,18 Q 0,168 108,18 Q 0,72 -108,18 Z"/>
+      </g>
+    </mask>
+    <path id="face" d="M -175,-150 C -175,-238 -92,-268 0,-268 C 92,-268 175,-238 175,-150 C 175,-14 128,128 0,212 C -128,128 -175,-14 -175,-150 Z"/>
+  </defs>
+
+  <rect x="0" y="0" width="1024" height="1024" fill="url(#bg)"/>
+  <ellipse cx="512" cy="470" rx="380" ry="360" fill="url(#spot)"/>
+
+  <!-- Tragedy (blue), behind -->
+  <g transform="translate(512 512) scale(0.82) translate(-512 -512) translate(608 448) rotate(15)" filter="url(#shadow)">
+    <use href="#face" fill="url(#blue)" mask="url(#tragedyHoles)"/>
+    <g fill="none" stroke="#1E3F8F" stroke-width="12" stroke-linecap="round" opacity="0.75">
+      <path d="M -132,-148 Q -84,-150 -36,-178"/>
+      <path d="M 132,-148 Q 84,-150 36,-178"/>
+    </g>
+    <path d="M -150,-200 C -110,-250 -40,-258 0,-258" fill="none" stroke="#C9E0FF" stroke-width="10" stroke-linecap="round" opacity="0.5"/>
+  </g>
+
+  <!-- Comedy (yellow), in front -->
+  <g transform="translate(512 512) scale(0.82) translate(-512 -512) translate(420 560) rotate(-14)" filter="url(#shadow)">
+    <use href="#face" fill="url(#yellow)" mask="url(#comedyHoles)"/>
+    <g fill="none" stroke="#A86A06" stroke-width="12" stroke-linecap="round" opacity="0.7">
+      <path d="M -134,-150 Q -82,-196 -30,-160"/>
+      <path d="M 134,-150 Q 82,-196 30,-160"/>
+    </g>
+    <path d="M -150,-200 C -110,-250 -40,-258 0,-258" fill="none" stroke="#FFF4C2" stroke-width="10" stroke-linecap="round" opacity="0.6"/>
+  </g>
+</svg>
