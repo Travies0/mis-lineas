@@ -153,15 +153,15 @@ export function cast(character, settings) {
 // --- Tono de lectura ---
 
 export const TONES = {
-  neutral: { label: 'Neutral', rate: 1, pitch: 1, volume: 1 },
-  alegre: { label: 'Alegre', rate: 1.08, pitch: 1.12, volume: 1 },
-  tierno: { label: 'Tierno', rate: 0.9, pitch: 1.06, volume: 0.85 },
-  triste: { label: 'Triste', rate: 0.84, pitch: 0.9, volume: 0.8 },
-  enojado: { label: 'Enojado', rate: 1.1, pitch: 0.94, volume: 1 },
-  grito: { label: 'Gritando', rate: 1.1, pitch: 1.16, volume: 1 },
-  susurro: { label: 'Susurrando', rate: 0.88, pitch: 0.95, volume: 0.45 },
-  nervioso: { label: 'Nervioso', rate: 1.2, pitch: 1.1, volume: 1 },
-  ironico: { label: 'Irónico', rate: 0.9, pitch: 1.04, volume: 1 },
+  neutral: { label: 'Neutral', rate: 1, pitch: 1, volume: 1, pauseFactor: 1, wave: 0.03, commas: false },
+  alegre: { label: 'Alegre', rate: 1.2, pitch: 1.38, volume: 1, pauseFactor: 0.7, wave: 0.12, commas: false },
+  tierno: { label: 'Tierno', rate: 0.8, pitch: 1.22, volume: 0.7, pauseFactor: 1.4, wave: 0.06, commas: true },
+  triste: { label: 'Triste', rate: 0.68, pitch: 0.72, volume: 0.62, pauseFactor: 2.2, wave: 0.03, commas: true },
+  enojado: { label: 'Enojado', rate: 1.22, pitch: 0.78, volume: 1, pauseFactor: 0.35, wave: 0.03, commas: false },
+  grito: { label: 'Gritando', rate: 1.28, pitch: 1.55, volume: 1, pauseFactor: 0.3, wave: 0.06, commas: false },
+  susurro: { label: 'Susurrando', rate: 0.76, pitch: 0.82, volume: 0.28, pauseFactor: 1.6, wave: 0.03, commas: true },
+  nervioso: { label: 'Nervioso', rate: 1.42, pitch: 1.3, volume: 0.9, pauseFactor: 0.25, wave: 0.14, commas: true },
+  ironico: { label: 'Irónico', rate: 0.78, pitch: 1.12, volume: 1, pauseFactor: 1.8, wave: 0.08, commas: true },
 };
 
 const KEYWORDS = [
@@ -192,39 +192,50 @@ export function detectTone(text) {
   return null;
 }
 
-/** Convierte una línea en frases con su propia entonación y pausas. */
+/** Convierte una línea en frases con su propia entonación, ritmo y pausas. */
 export function pieces(text, toneName, expressive) {
   const tone = TONES[toneName] || TONES.neutral;
   const clean = speakable(text).trim();
   if (!clean) return [];
   if (!expressive) return [{ text: clean, rate: tone.rate, pitch: tone.pitch, volume: tone.volume, pause: 0 }];
 
-  const sentences = [];
+  // Partir en frases (y en comas, según el tono), sin cortar los puntos suspensivos.
+  const enders = tone.commas ? '.!?…;,' : '.!?…;';
+  const parts = [];
   let current = '';
   const chars = [...clean];
   chars.forEach((ch, i) => {
     current += ch;
-    const isEnd = '.!?…;'.includes(ch);
     const next = chars[i + 1];
     const nextIsEnd = next !== undefined && '.!?…'.includes(next);
-    if (isEnd && !nextIsEnd) { sentences.push(current); current = ''; }
+    if (enders.includes(ch) && !nextIsEnd) { parts.push(current); current = ''; }
   });
-  sentences.push(current);
-  const list = sentences.map((s) => s.trim()).filter((s) => normalize(s));
+  parts.push(current);
+  const list = parts.map((s) => s.trim()).filter((s) => normalize(s));
 
-  const wave = [1, 1.035, 0.98, 1.015];
+  const wave = [0, 1, -0.7, 0.5];
   return list.map((s, i) => {
+    const isLast = i === list.length - 1;
     let rate = tone.rate;
-    let pitch = tone.pitch * wave[i % wave.length];
+    let pitch = tone.pitch * (1 + tone.wave * wave[i % wave.length]);
     let volume = tone.volume;
-    let pause = 0.22;
-    if (s.endsWith('...') || s.endsWith('…')) { rate *= 0.88; pitch *= 0.97; pause = 0.55; }
-    else if (s.endsWith('?') || s.startsWith('¿')) { pitch *= 1.08; pause = 0.3; }
-    else if (s.endsWith('!') || s.startsWith('¡')) { rate *= 1.05; pitch *= 1.06; volume = Math.min(1, volume * 1.2); pause = 0.28; }
-    else if (s.endsWith(';') || s.endsWith(':')) { pause = 0.2; }
-    else { pitch *= 0.985; }
-    if (words(s).length <= 2) rate *= 0.92;
-    if (i === list.length - 1) pause = 0;
+    let pause = 0.25;
+    if (s.endsWith('...') || s.endsWith('…')) { rate *= 0.78; pitch *= 0.93; pause = 0.75; }
+    else if (s.endsWith('?') || s.startsWith('¿')) { pitch *= 1.16; pause = 0.35; }
+    else if (s.endsWith('!') || s.startsWith('¡')) { rate *= 1.1; pitch *= 1.14; volume = Math.min(1, volume * 1.35); pause = 0.3; }
+    else if (s.endsWith(',')) { pause = 0.16; }
+    else if (s.endsWith(';') || s.endsWith(':')) { pause = 0.22; }
+    else { pitch *= 0.97; }
+
+    if (toneName === 'triste') pitch *= 1 - 0.04 * Math.min(i, 4);
+    if (toneName === 'ironico' && isLast && list.length > 1) { rate *= 0.82; pitch *= 1.12; }
+    if (toneName === 'nervioso') rate *= 1 + 0.04 * Math.min(i, 5);
+    if (toneName === 'enojado' || toneName === 'grito') volume = 1;
+
+    if (words(s).length <= 2) rate *= 0.9;
+    pause *= tone.pauseFactor;
+    if (toneName === 'ironico' && i === list.length - 2) pause = Math.max(pause, 0.9);
+    if (isLast) pause = 0;
     return { text: s, rate, pitch, volume, pause };
   });
 }

@@ -74,7 +74,7 @@ export class Reader {
       const p = list[i++];
       const u = new SpeechSynthesisUtterance(p.text);
       if (voice) { u.voice = voice; u.lang = voice.lang; } else { u.lang = settings.locale; }
-      u.rate = clamp(settings.speed * p.rate, 0.4, 2.5);
+      u.rate = clamp(settings.speed * p.rate, 0.5, 2.2);
       u.pitch = clamp(settings.pitch * pitch * p.pitch, 0.1, 2);
       u.volume = clamp(settings.volume * p.volume, 0, 1);
       let ended = false;
@@ -111,6 +111,20 @@ export class Reader {
       },
     }));
     this.onChange();
+  }
+
+  /** Lee la misma frase en cada tono, uno tras otro, para comparar. */
+  demoTones(tones, getSettings, character = null) {
+    const sentence = 'Te esperé toda la tarde, sola, en la cocina. ¿Dónde estabas? No importa… ya da igual.';
+    const play = (i) => {
+      if (i >= tones.length) return;
+      const [key, label] = tones[i];
+      this.say(label + '.', {
+        character, tone: 'neutral', settings: getSettings(),
+        onEnd: () => this.say(sentence, { character, tone: key, settings: getSettings(), onEnd: () => play(i + 1) }),
+      });
+    };
+    play(0);
   }
 
   stop() {
